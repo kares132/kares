@@ -680,6 +680,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
 
   // Moderation (moderator accounts only): the report queue and sample profiles.
   const reports = useQuery({ queryKey: ["reports", token], queryFn: () => api.getReports({ token }), enabled: isModerator });
+  const passwordResets = useQuery({ queryKey: ["password-resets", token], queryFn: () => api.listPasswordResets({ token }), enabled: isModerator });
   const resolveReport = useMutation({
     mutationFn: async (vars: { reportId: number; status: "reviewed" | "dismissed" }) => await api.resolveReport({ token, ...vars }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["reports"] }),
@@ -958,6 +959,20 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
       {isModerator && (
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <h3 className="font-display text-xl font-bold">Modérasyon / Moderation</h3>
+          {(passwordResets.data?.resets.length ?? 0) > 0 && (
+            <div className="mt-3 rounded-2xl bg-[var(--surface-alt)] px-3.5 py-3">
+              <h4 className="text-sm font-semibold">Kòd reset modpas / Password reset codes</h4>
+              <p className="mt-1 text-sm text-[var(--dim)]">Manm sa yo mande reset — ba yo kòd yo. Kòd yo ekspire nan 1 èdtan. / These members requested a reset — give them their code. Codes expire in 1 hour.</p>
+              <ul className="mt-2 space-y-1.5">
+                {(passwordResets.data?.resets ?? []).map((r) => (
+                  <li key={r.email} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm">
+                    <span className="min-w-0 truncate">{r.name} · {r.email}</span>
+                    <span className="shrink-0 font-mono font-bold">{r.code}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-3 rounded-2xl bg-[var(--surface-alt)] px-3.5 py-3">
             <h4 className="text-sm font-semibold">Ekip modérasyon an / Moderator team</h4>
             <p className="mt-1 text-sm text-[var(--dim)]">Bay yon lòt manm pouvwa modérasyon — l ap ka wè rapò yo, retire pwofil egzanp yo, epi ede ak sekirite a, menm jan avè w. / Give another member moderator access — they'll be able to see reports, remove sample profiles, and handle safety, just like you. Retire aksè a nenpòt lè. / You can remove access at any time.</p>
@@ -1097,7 +1112,9 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
 }
 
 function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, name: string) => void; onShowLegal: (doc: "privacy" | "terms") => void }) {
-  const [mode, setMode] = useState<"signup" | "signin">("signup");
+  const [mode, setMode] = useState<"signup" | "signin" | "reset">("signup");
+  const [resetCode, setResetCode] = useState("");
+  const [resetMsg, setResetMsg] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -1138,6 +1155,18 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
     mutationFn: async () => await api.signIn({ email: email.trim(), password }),
     onSuccess: (res) => onSignedIn(res.token, res.name),
     onError: (e) => setError(e instanceof Error ? e.message : "Koneksyon an pa mache — try again."),
+  });
+
+  const requestReset = useMutation({
+    mutationFn: async () => await api.requestPasswordReset({ email: email.trim() }),
+    onSuccess: () => setResetMsg("Si email sa a gen yon kont, yon kòd reset pare. Kontakte ekip Karès la pou kòd la, oswa antre kòd ou genyen an anba a. / If this email has an account, a reset code is ready — contact the Karès team for it, or enter your code below."),
+    onError: (e) => setError(e instanceof Error ? e.message : "Sa pa t mache — try again."),
+  });
+
+  const doReset = useMutation({
+    mutationFn: async () => await api.resetPassword({ email: email.trim(), code: resetCode.trim(), newPassword: password }),
+    onSuccess: () => { setMode("signin"); setPassword(""); setResetCode(""); setResetMsg(""); setError("Modpas ou chanje! Konekte ak nouvo modpas la. / Password changed — sign in with your new password."); },
+    onError: (e) => setError(e instanceof Error ? e.message : "Reset la pa t mache — try again."),
   });
 
   const inputCls = "mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[15px]";
@@ -1287,7 +1316,7 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
             <br />By creating an account you confirm you are 18 or older and agree to the Terms of Service and Privacy Policy.
           </p>
         </form>
-      ) : (
+      ) : mode === "signin" ? (
         <form
           className="mt-4 space-y-3"
           onSubmit={(e) => {
@@ -1309,6 +1338,44 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
           {error && <p className="text-sm font-medium text-[var(--accent)]">{error}</p>}
           <button type="submit" disabled={busy} className="w-full rounded-full bg-[var(--accent)] py-3 font-semibold text-white disabled:opacity-50">
             {signIn.isPending ? "Ap konekte…" : "Konekte — Sign in"}
+          </button>
+          <button type="button" onClick={() => { setMode("reset"); setError(""); setResetMsg(""); }} className="w-full text-center text-sm font-semibold text-[var(--accent)] underline underline-offset-2">
+            Modpas bliye? / Forgot password?
+          </button>
+        </form>
+      ) : (
+        <form
+          className="mt-4 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError("");
+            if (!email.trim() || !email.includes("@")) { setError("Antre yon email ki valab — enter a valid email."); return; }
+            if (!resetCode.trim()) { setError("Antre kòd reset la — enter the reset code."); return; }
+            if (password.length < 6) { setError("Nouvo modpas la dwe gen 6 karaktè pou pi piti — new password needs at least 6 characters."); return; }
+            doReset.mutate();
+          }}
+        >
+          <h2 className="font-display text-2xl font-bold">Reset modpas ou</h2>
+          <p className="text-sm text-[var(--dim)]">Antre email ou, mande yon kòd, epi mete kòd la ak nouvo modpas ou. / Enter your email, request a code, then enter the code and your new password.</p>
+          <label className={labelCls}>Email
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ou@egzanp.com" className={inputCls} />
+          </label>
+          <button type="button" disabled={requestReset.isPending} onClick={() => { setError(""); if (!email.trim() || !email.includes("@")) { setError("Antre yon email ki valab — enter a valid email."); return; } requestReset.mutate(); }} className="w-full rounded-full border border-[var(--accent)] py-3 font-semibold text-[var(--accent)] disabled:opacity-50">
+            {requestReset.isPending ? "Ap voye…" : "Mande yon kòd / Request a code"}
+          </button>
+          {resetMsg && <p className="text-sm text-[var(--dim)]">{resetMsg}</p>}
+          <label className={labelCls}>Kòd reset / Reset code
+            <input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="egzanp: 123456" className={inputCls} />
+          </label>
+          <label className={labelCls}>Nouvo modpas / New password
+            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="6 karaktè pou pi piti" className={inputCls} />
+          </label>
+          {error && <p className="text-sm font-medium text-[var(--accent)]">{error}</p>}
+          <button type="submit" disabled={doReset.isPending} className="w-full rounded-full bg-[var(--accent)] py-3 font-semibold text-white disabled:opacity-50">
+            {doReset.isPending ? "Ap chanje…" : "Chanje modpas la / Reset password"}
+          </button>
+          <button type="button" onClick={() => { setMode("signin"); setError(""); }} className="w-full text-center text-sm font-semibold underline underline-offset-2">
+            ← Retounen konekte / Back to sign in
           </button>
         </form>
       )}

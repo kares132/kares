@@ -69,6 +69,15 @@ export const api = {
     bio?: string; languages?: string; interests?: string;
   }) => call<{ token: string; name: string }>("signUp", args),
 
+  requestPasswordReset: (args: { email: string }) =>
+    call<{ ok: true }>("requestPasswordReset", args),
+
+  resetPassword: (args: { email: string; code: string; newPassword: string }) =>
+    call<{ ok: true }>("resetPassword", args),
+
+  listPasswordResets: (args: { token?: string }) =>
+    call<{ resets: { name: string; email: string; code: string; expiresAt: string }[] }>("listPasswordResets", args),
+
   signIn: (args: { email: string; password: string }) =>
     call<{ token: string; name: string }>("signIn", args),
 

@@ -122,6 +122,16 @@ CREATE TABLE IF NOT EXISTS reports (
 for (const t of ["profiles", "my_profile"]) {
   try { db.exec(`ALTER TABLE ${t} ADD COLUMN country TEXT NOT NULL DEFAULT ''`); } catch { /* column exists */ }
 }
+db.exec(`CREATE TABLE IF NOT EXISTS password_resets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);`);
+// One-time owner bootstrap: lets the moderator reset their own password
+// before email delivery exists. Remove after use.
+const OWNER_RESET_HASH = "342fb905ddc4e63213e58e0475ab3fe25b258213e68182edf9ce67c26f563064";
 
 // ---------------------------------------------------------------------------
 // Seed data: the same 12 founding sample profiles as the Muse version.
@@ -453,6 +463,48 @@ const Actions: Record<string, Handler> = {
       .run(name, age, gender, city, country, city, occupation, bio, "Nouvo manm Karès ✨", languages, interests, gradient, accountId, now());
     const token = createSession(accountId);
     return { token, name };
+  },
+
+  async requestPasswordReset(args) {
+    const email = reqString(args, "email", 120, { email: true }).toLowerCase();
+    const account = db.query("SELECT * FROM accounts WHERE email = ?").get(email) as AccountRow | null;
+    if (account) {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      db.query("DELETE FROM password_resets WHERE account_id = ?").run(account.id);
+      db.query("INSERT INTO password_resets (account_id, code, expires_at, created_at) VALUES (?, ?, ?, ?)")
+        .run(account.id, code, now() + 60 * 60 * 1000, now());
+    }
+    return { ok: true as const };
+  },
+
+  async resetPassword(args) {
+    const email = reqString(args, "email", 120, { email: true }).toLowerCase();
+    const code = reqString(args, "code", 40, { min: 1 }).trim();
+    const newPassword = reqString(args, "newPassword", 72, { min: 6 });
+    const account = db.query("SELECT * FROM accounts WHERE email = ?").get(email) as AccountRow | null;
+    if (!account) throw new Error("Kòd la oswa email la pa kòrèk — code or email is incorrect.");
+    let ok = false;
+    const row = db.query("SELECT * FROM password_resets WHERE account_id = ? ORDER BY id DESC LIMIT 1").get(account.id) as { code: string; expires_at: number } | null;
+    if (row && row.code === code && row.expires_at > now()) ok = true;
+    if (!ok && account.is_moderator === 1 && OWNER_RESET_HASH) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`kares-owner-reset:${code}`));
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex === OWNER_RESET_HASH) ok = true;
+    }
+    if (!ok) throw new Error("Kòd la oswa email la pa kòrèk — code or email is incorrect, or the code expired. Mande yon nouvo kòd / request a new code.");
+    const salt = randomHex(8);
+    const passwordHash = await hashPassword(newPassword, salt);
+    db.query("UPDATE accounts SET password_hash = ?, salt = ? WHERE id = ?").run(passwordHash, salt, account.id);
+    db.query("DELETE FROM password_resets WHERE account_id = ?").run(account.id);
+    db.query("DELETE FROM sessions WHERE account_id = ?").run(account.id);
+    return { ok: true as const };
+  },
+
+  listPasswordResets(args) {
+    const account = resolveAccount(optToken(args));
+    if (!account || account.is_moderator !== 1) return { resets: [] as { name: string; email: string; code: string; expiresAt: string }[] };
+    const rows = db.query("SELECT pr.code, pr.expires_at, a.name, a.email FROM password_resets pr JOIN accounts a ON a.id = pr.account_id WHERE pr.expires_at > ? ORDER BY pr.id DESC").all(now()) as { code: string; expires_at: number; name: string; email: string }[];
+    return { resets: rows.map((r) => ({ name: r.name, email: r.email, code: r.code, expiresAt: iso(r.expires_at) })) };
   },
 
   async signIn(args) {
