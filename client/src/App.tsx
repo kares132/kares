@@ -848,7 +848,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
           }}
         >
           <div className="grid grid-cols-[1fr_96px] gap-3">
-            <label className={labelCls}>Non / Name
+            <label className={labelCls}>Non / Prenon
               <input {...FIELDS.saveMyProfile.name} value={name} onChange={(e) => setName(e.target.value)} placeholder="egzanp: Kerly" className={inputCls} />
             </label>
             <label className={labelCls}>Laj / Age
@@ -1158,7 +1158,7 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
           <h2 className="font-display text-2xl font-bold">Antre nan kominote a</h2>
           <p className="text-sm text-[var(--dim)]">Create your account and your profile — other members will be able to discover you, and you'll discover them.</p>
           <p className="text-sm text-[var(--dim)]">Louvri kont ou e kreye pwofil ou, konsa lòt moun ap kapab wè w e ou menm tou w ap kapab wè lòt moun.</p>
-          <label className={labelCls}>Non / Name
+          <label className={labelCls}>Non / Prenon
             <input {...FIELDS.signUp.name} value={name} onChange={(e) => setName(e.target.value)} placeholder="egzanp: Kerly Charlot" className={inputCls} />
           </label>
           <label className={labelCls}>Email
