@@ -814,7 +814,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
               {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-[var(--navy)]/85 px-2 py-0.5 text-[10px] font-bold text-white">PRENSIPAL</span>}
               <span className="absolute bottom-1.5 right-1.5 flex gap-1">
                 {i !== 0 && (
-                  <button type="button" aria-label={`Mete foto ${i + 1} an prensipal — make photo ${i + 1} the main photo`} disabled={photoBusy} onClick={() => setPrimary.mutate(ph.id)} className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-sm text-white backdrop-blur-sm disabled:opacity-50">★</button>
+                  <button type="button" aria-label={`Mete foto ${i + 1} an prensipal — make photo ${i + 1} the main photo`} disabled={photoBusy} onClick={() => setPrimary.mutate(ph.id)} className="flex h-8 items-center justify-center rounded-full bg-black/55 px-2.5 text-xs font-semibold text-white backdrop-blur-sm disabled:opacity-50">★ Prensipal</button>
                 )}
                 <button type="button" aria-label={`Retire foto ${i + 1} — remove photo ${i + 1}`} disabled={photoBusy} onClick={() => removePhoto.mutate(ph.id)} className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-sm text-white backdrop-blur-sm disabled:opacity-50">✕</button>
               </span>
@@ -833,7 +833,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
             </button>
           )}
         </div>
-        <p className="mt-2 text-xs text-[var(--dim)]">Foto w yo parèt sou pwofil ou nan Dekouvri — your photos show on your profile in Discover. Premye foto a se foto prensipal la.</p>
+        <p className="mt-2 text-xs text-[var(--dim)]">Foto w yo parèt sou pwofil ou nan Dekouvri — your photos show on your profile in Discover. Peze <strong>★ Prensipal</strong> sou nenpòt foto pou w chanje foto prensipal la — tap ★ Prensipal on any photo to make it your main photo.</p>
         {photoError && <p className="mt-1.5 text-sm font-medium text-[var(--accent)]">{photoError}</p>}
       </section>
 
