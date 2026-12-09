@@ -752,13 +752,14 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
   return (
     <div className="space-y-5">
       <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-        <div className="relative h-36" style={{ background: "linear-gradient(120deg,#0B1D4A 0%,#2B5EA6 45%,#D21034 130%)" }} aria-hidden="true">
+        <div className="relative h-36 overflow-hidden" style={{ background: "linear-gradient(120deg,#0B1D4A 0%,#2B5EA6 45%,#D21034 130%)" }} aria-hidden="true">
+          {mainPhoto && <img src={mainPhoto.url} alt="" className="absolute inset-0 h-full w-full object-cover object-top opacity-60" />}
           <div className="absolute inset-0 opacity-25" style={{ backgroundImage: "radial-gradient(circle at 18% 30%, white 1.5px, transparent 1.5px), radial-gradient(circle at 82% 65%, white 1.5px, transparent 1.5px)", backgroundSize: "30px 30px, 38px 38px" }} />
         </div>
         <div className="px-5 pb-5">
           <div className="-mt-12 flex items-end gap-3">
             {mainPhoto ? (
-              <img src={mainPhoto.url} alt="Foto pwofil ou — your profile photo" className="h-24 w-24 shrink-0 rounded-full border-4 border-[var(--surface)] object-cover" />
+              <img src={mainPhoto.url} alt="Foto pwofil ou — your profile photo" className="h-24 w-24 shrink-0 rounded-full border-4 border-[var(--surface)] object-cover object-top" />
             ) : (
               <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-[var(--surface)] bg-[var(--surface-alt)] font-display text-3xl font-bold text-[var(--dim)]" aria-hidden="true">
                 {displayName ? initials(displayName) : "📷"}
@@ -769,8 +770,11 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
               <p className="truncate text-sm text-[var(--dim)]">{mine.data?.profile.city || city || "Ajoute vil ou anba a"}</p>
             </div>
           </div>
-          <p className="mt-3 text-sm text-[var(--dim)]">Create your account and your profile — other members will be able to discover you, and you'll discover them.</p>
-          <p className="mt-1 text-sm text-[var(--dim)]">Louvri kont ou e kreye pwofil ou, konsa lòt moun ap kapab wè w e ou menm tou w ap kapab wè lòt moun.</p>
+          {mine.data?.profile.bio ? (
+            <p className="mt-3 whitespace-pre-line text-sm">{mine.data.profile.bio}</p>
+          ) : (
+            <p className="mt-3 text-sm text-[var(--dim)]">Ajoute yon bio anba a — add a bio below so people know you.</p>
+          )}
         </div>
       </section>
 
