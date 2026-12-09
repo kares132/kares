@@ -119,6 +119,9 @@ CREATE TABLE IF NOT EXISTS reports (
   created_at INTEGER NOT NULL
 );
 `);
+for (const t of ["profiles", "my_profile"]) {
+  try { db.exec(`ALTER TABLE ${t} ADD COLUMN country TEXT NOT NULL DEFAULT ''`); } catch { /* column exists */ }
+}
 
 // ---------------------------------------------------------------------------
 // Seed data: the same 12 founding sample profiles as the Muse version.
@@ -191,7 +194,7 @@ interface AccountRow {
   name: string; is_moderator: number; created_at: number;
 }
 interface ProfileRow {
-  id: number; name: string; age: number; gender: string; city: string;
+  id: number; name: string; age: number; gender: string; city: string; country: string;
   area: string; occupation: string; bio: string; tagline: string;
   languages: string; interests: string; gradient: string;
   photo_blob_key: string; likes_you: number; account_id: number;
@@ -199,7 +202,7 @@ interface ProfileRow {
 }
 interface MyProfileRow {
   id: number; account_id: number; name: string; age: number | null;
-  gender: string; looking_for: string; city: string; bio: string;
+  gender: string; looking_for: string; city: string; country: string; bio: string;
   languages: string; interests: string; photo_blob_key: string;
   updated_at: number;
 }
@@ -299,7 +302,7 @@ function toProfile(row: ProfileRow) {
       ? [photoUrl(row.photo_blob_key)]
       : [];
   return {
-    id: row.id, name: row.name, age: row.age, gender: row.gender, city: row.city,
+    id: row.id, name: row.name, age: row.age, gender: row.gender, city: row.city, country: row.country ?? "",
     area: row.area, occupation: row.occupation, bio: row.bio, tagline: row.tagline,
     languages: splitList(row.languages), interests: splitList(row.interests),
     gradient: row.gradient, photoUrl: photos[0] ?? null, photos,
@@ -426,6 +429,7 @@ const Actions: Record<string, Handler> = {
     const gender = reqString(args, "gender", 30, { min: 1 });
     const lookingFor = reqString(args, "lookingFor", 30, { min: 1 });
     const city = reqString(args, "city", 60, { min: 1 });
+    const country = optString(args, "country", 60);
     const occupation = optString(args, "occupation", 60);
     const bio = optString(args, "bio", 500);
     const languages = optString(args, "languages", 120);
@@ -440,13 +444,13 @@ const Actions: Record<string, Handler> = {
       .run(email, passwordHash, salt, name, anyAccounts ? 0 : 1, now());
     const accountId = Number(info.lastInsertRowid);
     if (!accountId) throw new Error("Kont la pa t kreye — account could not be created. Try again.");
-    db.query("INSERT INTO my_profile (account_id, name, age, gender, looking_for, city, bio, languages, interests, photo_blob_key, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)")
-      .run(accountId, name, age, gender, lookingFor, city, bio, languages, interests, now());
+    db.query("INSERT INTO my_profile (account_id, name, age, gender, looking_for, city, country, bio, languages, interests, photo_blob_key, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)")
+      .run(accountId, name, age, gender, lookingFor, city, country, bio, languages, interests, now());
     let seed = 0;
     for (let i = 0; i < email.length; i++) seed += email.charCodeAt(i);
     const gradient = GRADIENT_PALETTE[seed % GRADIENT_PALETTE.length] ?? GRADIENT_PALETTE[0] ?? "";
-    db.query("INSERT INTO profiles (name, age, gender, city, area, occupation, bio, tagline, languages, interests, gradient, photo_blob_key, likes_you, account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?, ?)")
-      .run(name, age, gender, city, city, occupation, bio, "Nouvo manm Karès ✨", languages, interests, gradient, accountId, now());
+    db.query("INSERT INTO profiles (name, age, gender, city, country, area, occupation, bio, tagline, languages, interests, gradient, photo_blob_key, likes_you, account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?, ?)")
+      .run(name, age, gender, city, country, city, occupation, bio, "Nouvo manm Karès ✨", languages, interests, gradient, accountId, now());
     const token = createSession(accountId);
     return { token, name };
   },
@@ -650,13 +654,13 @@ const Actions: Record<string, Handler> = {
     const aid = account?.id ?? 0;
     const r = db.query("SELECT * FROM my_profile WHERE account_id = ? LIMIT 1").get(aid) as MyProfileRow | null;
     if (!r || !r.name) {
-      return { profile: { name: "", age: null, gender: "", lookingFor: "", city: "", bio: "", languages: [] as string[], interests: [] as string[], photoUrl: null as string | null, photos: [] as { id: number; url: string }[], hasProfile: false } };
+      return { profile: { name: "", age: null, gender: "", lookingFor: "", city: "", country: "", bio: "", languages: [] as string[], interests: [] as string[], photoUrl: null as string | null, photos: [] as { id: number; url: string }[], hasProfile: false } };
     }
     const gallery = galleryRows(aid);
     const photos = gallery.map((ph) => ({ id: ph.id, url: photoUrl(ph.blob_key) }));
     return {
       profile: {
-        name: r.name, age: r.age, gender: r.gender, lookingFor: r.looking_for, city: r.city, bio: r.bio,
+        name: r.name, age: r.age, gender: r.gender, lookingFor: r.looking_for, city: r.city, country: r.country ?? "", bio: r.bio,
         languages: splitList(r.languages), interests: splitList(r.interests),
         photoUrl: photos[0]?.url ?? (r.photo_blob_key ? photoUrl(r.photo_blob_key) : null),
         photos, hasProfile: true,
@@ -672,28 +676,29 @@ const Actions: Record<string, Handler> = {
     const gender = reqString(args, "gender", 30, { min: 1 });
     const lookingFor = reqString(args, "lookingFor", 30, { min: 1 });
     const city = reqString(args, "city", 60, { min: 1 });
+    const country = optString(args, "country", 60);
     const bio = optString(args, "bio", 500);
     const languages = optString(args, "languages", 120);
     const interests = optString(args, "interests", 200);
     const rows = db.query("SELECT * FROM my_profile WHERE account_id = ? LIMIT 1").get(aid) as MyProfileRow | null;
     if (rows) {
-      db.query("UPDATE my_profile SET name = ?, age = ?, gender = ?, looking_for = ?, city = ?, bio = ?, languages = ?, interests = ?, updated_at = ? WHERE id = ?")
-        .run(name, age, gender, lookingFor, city, bio, languages, interests, now(), rows.id);
+      db.query("UPDATE my_profile SET name = ?, age = ?, gender = ?, looking_for = ?, city = ?, country = ?, bio = ?, languages = ?, interests = ?, updated_at = ? WHERE id = ?")
+        .run(name, age, gender, lookingFor, city, country, bio, languages, interests, now(), rows.id);
     } else {
-      db.query("INSERT INTO my_profile (account_id, name, age, gender, looking_for, city, bio, languages, interests, photo_blob_key, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)")
-        .run(aid, name, age, gender, lookingFor, city, bio, languages, interests, now());
+      db.query("INSERT INTO my_profile (account_id, name, age, gender, looking_for, city, country, bio, languages, interests, photo_blob_key, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)")
+        .run(aid, name, age, gender, lookingFor, city, country, bio, languages, interests, now());
     }
     if (aid > 0) {
       const mine = myCommunityProfile(aid);
       if (mine) {
-        db.query("UPDATE profiles SET name = ?, age = ?, gender = ?, city = ?, bio = ?, languages = ?, interests = ? WHERE id = ?")
-          .run(name, age, gender, city, bio, languages, interests, mine.id);
+        db.query("UPDATE profiles SET name = ?, age = ?, gender = ?, city = ?, country = ?, area = ?, bio = ?, languages = ?, interests = ? WHERE id = ?")
+          .run(name, age, gender, city, country, city, bio, languages, interests, mine.id);
       } else {
         let seed = 0;
         for (let i = 0; i < name.length; i++) seed += name.charCodeAt(i);
         const gradient = GRADIENT_PALETTE[seed % GRADIENT_PALETTE.length] ?? GRADIENT_PALETTE[0] ?? "";
-        db.query("INSERT INTO profiles (name, age, gender, city, area, occupation, bio, tagline, languages, interests, gradient, photo_blob_key, likes_you, account_id, created_at) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, '', 0, ?, ?)")
-          .run(name, age, gender, city, city, bio, "Nouvo manm Karès ✨", languages, interests, gradient, aid, now());
+        db.query("INSERT INTO profiles (name, age, gender, city, country, area, occupation, bio, tagline, languages, interests, gradient, photo_blob_key, likes_you, account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, '', 0, ?, ?)")
+          .run(name, age, gender, city, country, city, bio, "Nouvo manm Karès ✨", languages, interests, gradient, aid, now());
       }
     }
     return { ok: true as const };

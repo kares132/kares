@@ -25,13 +25,13 @@ const FIELDS = {
   reportMember: { details: { maxLength: 500 } },
   sendMessage: { text: { maxLength: 1000 } },
   saveMyProfile: {
-    name: { maxLength: 60 }, age: {}, city: { maxLength: 60 }, bio: { maxLength: 500 },
+    name: { maxLength: 60 }, age: {}, city: { maxLength: 60 }, country: { maxLength: 60 }, bio: { maxLength: 500 },
     languages: { maxLength: 120 }, interests: { maxLength: 200 },
   },
   deleteAccount: { password: { maxLength: 72 } },
   signUp: {
     name: { maxLength: 60 }, email: { maxLength: 120 }, password: { maxLength: 72 },
-    city: { maxLength: 60 }, age: {}, occupation: { maxLength: 60 },
+    city: { maxLength: 60 }, country: { maxLength: 60 }, age: {}, occupation: { maxLength: 60 },
     languages: { maxLength: 120 }, interests: { maxLength: 200 }, bio: { maxLength: 500 },
   },
   signIn: { email: { maxLength: 120 }, password: { maxLength: 72 } },
@@ -41,6 +41,10 @@ const MIN_PHOTOS = 5;
 const MAX_PHOTOS = 6;
 
 // Profile type is exported from ./api (see that file).
+
+function place(p: { city: string; country?: string }) {
+  return p.country ? `${p.city}, ${p.country}` : p.city;
+}
 
 function initials(name: string) {
   return name.split(" ").map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
@@ -347,7 +351,7 @@ function FeedCard({ profile, myLanguages, onSwipe, swiping, token }: {
         <Avatar profile={profile} size="sm" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-display text-lg font-bold leading-tight text-[var(--text)]">{profile.name}, {profile.age}</h2>
-          <p className="truncate text-xs text-[var(--dim)]">📍 {profile.city} · 💼 {profile.occupation}</p>
+          <p className="truncate text-xs text-[var(--dim)]">📍 {place(profile)} · 💼 {profile.occupation}</p>
         </div>
         <span className="shrink-0 rounded-full bg-[var(--surface-alt)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dim)]">{profile.gender === "Woman" ? "Fanm" : profile.gender === "Man" ? "Gason" : profile.gender}</span>
         <MemberSafetyMenu token={token} profile={profile} />
@@ -530,7 +534,7 @@ function MatchesTab({ token, onOpenChat }: { token: string; onOpenChat: (matchId
                 <span className="font-display text-lg font-bold truncate">{m.profile.name}, {m.profile.age}</span>
                 <span className="shrink-0 rounded-full bg-[var(--accent)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">MATCH</span>
               </span>
-              <span className="block text-sm font-medium">📍 {m.profile.city}{m.profile.occupation ? ` · 💼 ${m.profile.occupation}` : ""}</span>
+              <span className="block text-sm font-medium">📍 {place(m.profile)}{m.profile.occupation ? ` · 💼 ${m.profile.occupation}` : ""}</span>
               <span className="mt-1 block truncate text-sm text-[var(--text)]">{m.lastMessage}</span>
             </span>
           </button>
@@ -567,7 +571,7 @@ function ConversationView({ token, matchId, onBack }: { token: string; matchId: 
         {profile && (
           <div className="min-w-0 flex-1">
             <p className="font-display text-lg font-bold leading-tight truncate">{profile.name}, {profile.age}</p>
-            <p className="text-sm font-medium truncate">📍 {profile.city} · “{profile.tagline}”</p>
+            <p className="text-sm font-medium truncate">📍 {place(profile)} · “{profile.tagline}”</p>
           </div>
         )}
         {profile && <MemberSafetyMenu token={token} profile={profile} matchId={matchId} onDone={onBack} />}
@@ -625,6 +629,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
   const [gender, setGender] = useState("Man");
   const [lookingFor, setLookingFor] = useState("Woman");
   const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
   const [bio, setBio] = useState("");
   const [languages, setLanguages] = useState("");
   const [interests, setInterests] = useState("");
@@ -636,7 +641,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
     if (mine.data && !loaded) {
       const p = mine.data.profile;
       setName(p.name); setAge(p.age ? String(p.age) : ""); setGender(p.gender || "Man");
-      setLookingFor(p.lookingFor || "Woman"); setCity(p.city); setBio(p.bio);
+      setLookingFor(p.lookingFor || "Woman"); setCity(p.city); setCountry(p.country || ""); setBio(p.bio);
       setLanguages(p.languages.join(", ")); setInterests(p.interests.join(", "));
       setLoaded(true);
     }
@@ -645,7 +650,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
   const save = useMutation({
     mutationFn: async () => await api.saveMyProfile({
       token,
-      name: name.trim(), age: Number(age), gender, lookingFor, city: city.trim(),
+      name: name.trim(), age: Number(age), gender, lookingFor, city: city.trim(), country: country.trim(),
       bio: bio.trim(), languages: languages.trim(), interests: interests.trim(),
     }),
     onSuccess: () => { setSaved(true); queryClient.invalidateQueries({ queryKey: ["my-profile"] }); },
@@ -767,7 +772,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
             )}
             <div className="min-w-0 pb-1">
               <h2 className="truncate font-display text-2xl font-bold leading-tight">{displayName || "Pwofil mwen"}{mine.data?.profile.age ? `, ${mine.data.profile.age}` : ""}</h2>
-              <p className="truncate text-sm text-[var(--dim)]">{mine.data?.profile.city || city || "Ajoute vil ou anba a"}</p>
+              <p className="truncate text-sm text-[var(--dim)]">{mine.data?.profile.city ? place(mine.data.profile) : city || "Ajoute vil ou anba a"}</p>
             </div>
           </div>
           {mine.data?.profile.bio ? (
@@ -874,9 +879,14 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
               </select>
             </label>
           </div>
-          <label className={labelCls}>Vil / City
-            <input {...FIELDS.saveMyProfile.city} value={city} onChange={(e) => setCity(e.target.value)} placeholder="egzanp: Taunton, MA · Port-au-Prince · Miami, FL" className={inputCls} />
-          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className={labelCls}>Vil / City
+              <input {...FIELDS.saveMyProfile.city} value={city} onChange={(e) => setCity(e.target.value)} placeholder="egzanp: Taunton, MA" className={inputCls} />
+            </label>
+            <label className={labelCls}>Peyi / Country
+              <input {...FIELDS.saveMyProfile.country} value={country} onChange={(e) => setCountry(e.target.value)} placeholder="egzanp: USA · Ayiti" className={inputCls} />
+            </label>
+          </div>
           <label className={labelCls}>Bio
             <textarea {...FIELDS.saveMyProfile.bio} value={bio} onChange={(e) => setBio(e.target.value)} rows={3} placeholder="Pale de ou menm — kote w soti, sa w renmen, sa w ap chèche…" className={inputCls} />
           </label>
@@ -1095,6 +1105,7 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
   const [gender, setGender] = useState("Man");
   const [lookingFor, setLookingFor] = useState("Woman");
   const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
   const [occupation, setOccupation] = useState("");
   const [languages, setLanguages] = useState("");
   const [interests, setInterests] = useState("");
@@ -1108,7 +1119,7 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
     mutationFn: async () => {
       const res = await api.signUp({
         name: name.trim(), email: email.trim(), password,
-        age: Number(age), gender, lookingFor, city: city.trim(),
+        age: Number(age), gender, lookingFor, city: city.trim(), country: country.trim(),
         occupation: occupation.trim(), bio: bio.trim(),
         languages: languages.trim(), interests: interests.trim(),
       });
@@ -1179,6 +1190,9 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
               <input {...FIELDS.signUp.age} inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder="28" className={inputCls} />
             </label>
           </div>
+          <label className={labelCls}>Peyi / Country
+            <input {...FIELDS.signUp.country} value={country} onChange={(e) => setCountry(e.target.value)} placeholder="egzanp: USA · Ayiti · Kanada" className={inputCls} />
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <label className={labelCls}>Mwen se / I am
               <select aria-label="My gender" value={gender} onChange={(e) => setGender(e.target.value)} className={inputCls}>

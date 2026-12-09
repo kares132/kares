@@ -12,6 +12,7 @@ export interface Profile {
   age: number;
   gender: string;
   city: string;
+  country: string;
   area: string;
   occupation: string;
   bio: string;
@@ -29,6 +30,7 @@ export interface MyProfile {
   gender: string;
   lookingFor: string;
   city: string;
+  country: string;
   bio: string;
   languages: string[];
   interests: string[];
@@ -63,7 +65,7 @@ type ReportReason =
 export const api = {
   signUp: (args: {
     name: string; email: string; password: string; age: number;
-    gender: string; lookingFor: string; city: string; occupation?: string;
+    gender: string; lookingFor: string; city: string; country?: string; occupation?: string;
     bio?: string; languages?: string; interests?: string;
   }) => call<{ token: string; name: string }>("signUp", args),
 
@@ -115,7 +117,7 @@ export const api = {
 
   saveMyProfile: (args: {
     token?: string; name: string; age: number; gender: string; lookingFor: string;
-    city: string; bio?: string; languages?: string; interests?: string;
+    city: string; country?: string; bio?: string; languages?: string; interests?: string;
   }) => call<{ ok: true }>("saveMyProfile", args),
 
   uploadPhoto: (args: { token?: string; image: { dataBase64: string; mimeType: string } }) =>
