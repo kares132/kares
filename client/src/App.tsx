@@ -753,13 +753,13 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
     <div className="space-y-5">
       <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
         <div className="relative h-36 overflow-hidden" style={{ background: "linear-gradient(120deg,#0B1D4A 0%,#2B5EA6 45%,#D21034 130%)" }} aria-hidden="true">
-          {mainPhoto && <img src={mainPhoto.url} alt="" className="absolute inset-0 h-full w-full object-cover object-top opacity-60" />}
+          {mainPhoto && <img src={mainPhoto.url} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_25%] opacity-60" />}
           <div className="absolute inset-0 opacity-25" style={{ backgroundImage: "radial-gradient(circle at 18% 30%, white 1.5px, transparent 1.5px), radial-gradient(circle at 82% 65%, white 1.5px, transparent 1.5px)", backgroundSize: "30px 30px, 38px 38px" }} />
         </div>
         <div className="px-5 pb-5">
-          <div className="-mt-12 flex items-end gap-3">
+          <div className="relative z-10 -mt-12 flex items-end gap-3">
             {mainPhoto ? (
-              <img src={mainPhoto.url} alt="Foto pwofil ou — your profile photo" className="h-24 w-24 shrink-0 rounded-full border-4 border-[var(--surface)] object-cover object-top" />
+              <img src={mainPhoto.url} alt="Foto pwofil ou — your profile photo" className="h-24 w-24 shrink-0 rounded-full border-4 border-[var(--surface)] object-cover" />
             ) : (
               <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-[var(--surface)] bg-[var(--surface-alt)] font-display text-3xl font-bold text-[var(--dim)]" aria-hidden="true">
                 {displayName ? initials(displayName) : "📷"}
