@@ -530,7 +530,7 @@ function MatchesTab({ token, onOpenChat }: { token: string; onOpenChat: (matchId
                 <span className="font-display text-lg font-bold truncate">{m.profile.name}, {m.profile.age}</span>
                 <span className="shrink-0 rounded-full bg-[var(--accent)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">MATCH</span>
               </span>
-              <span className="block text-xs text-[var(--dim)]">{m.profile.city} · {m.profile.occupation}</span>
+              <span className="block text-sm font-medium">📍 {m.profile.city}{m.profile.occupation ? ` · 💼 ${m.profile.occupation}` : ""}</span>
               <span className="mt-1 block truncate text-sm text-[var(--text)]">{m.lastMessage}</span>
             </span>
           </button>
@@ -567,7 +567,7 @@ function ConversationView({ token, matchId, onBack }: { token: string; matchId: 
         {profile && (
           <div className="min-w-0 flex-1">
             <p className="font-display text-lg font-bold leading-tight truncate">{profile.name}, {profile.age}</p>
-            <p className="text-xs text-[var(--dim)] truncate">{profile.city} · “{profile.tagline}”</p>
+            <p className="text-sm font-medium truncate">📍 {profile.city} · “{profile.tagline}”</p>
           </div>
         )}
         {profile && <MemberSafetyMenu token={token} profile={profile} matchId={matchId} onDone={onBack} />}
