@@ -1356,7 +1356,7 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
           }}
         >
           <h2 className="font-display text-2xl font-bold">Reset modpas ou</h2>
-          <p className="text-sm text-[var(--dim)]">Antre email ou, mande yon kòd, epi mete kòd la ak nouvo modpas ou. / Enter your email, request a code, then enter the code and your new password.</p>
+          <p className="text-sm text-[var(--dim)]">Etap 1: antre email ou epi mande yon kòd. / Step 1: enter your email and request a code.</p>
           <label className={labelCls}>Email
             <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ou@egzanp.com" className={inputCls} />
           </label>
@@ -1364,16 +1364,19 @@ function AuthScreen({ onSignedIn, onShowLegal }: { onSignedIn: (token: string, n
             {requestReset.isPending ? "Ap voye…" : "Mande yon kòd / Request a code"}
           </button>
           {resetMsg && <p className="text-sm text-[var(--dim)]">{resetMsg}</p>}
-          <label className={labelCls}>Kòd reset / Reset code
-            <input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="egzanp: 123456" className={inputCls} />
-          </label>
-          <label className={labelCls}>Nouvo modpas / New password
-            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="6 karaktè pou pi piti" className={inputCls} />
-          </label>
-          {error && <p className="text-sm font-medium text-[var(--accent)]">{error}</p>}
-          <button type="submit" disabled={doReset.isPending} className="w-full rounded-full bg-[var(--accent)] py-3 font-semibold text-white disabled:opacity-50">
-            {doReset.isPending ? "Ap chanje…" : "Chanje modpas la / Reset password"}
-          </button>
+          {resetMsg && (<>
+            <p className="text-sm text-[var(--dim)]">Etap 2: mete kòd la ak nouvo modpas ou. / Step 2: enter the code and your new password.</p>
+            <label className={labelCls}>Kòd reset / Reset code
+              <input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="egzanp: 123456" className={inputCls} />
+            </label>
+            <label className={labelCls}>Nouvo modpas / New password
+              <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="6 karaktè pou pi piti" className={inputCls} />
+            </label>
+            {error && <p className="text-sm font-medium text-[var(--accent)]">{error}</p>}
+            <button type="submit" disabled={doReset.isPending} className="w-full rounded-full bg-[var(--accent)] py-3 font-semibold text-white disabled:opacity-50">
+              {doReset.isPending ? "Ap chanje…" : "Chanje modpas la / Reset password"}
+            </button>
+          </>)}
           <button type="button" onClick={() => { setMode("signin"); setError(""); }} className="w-full text-center text-sm font-semibold underline underline-offset-2">
             ← Retounen konekte / Back to sign in
           </button>
