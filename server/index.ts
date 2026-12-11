@@ -474,19 +474,21 @@ const Actions: Record<string, Handler> = {
       db.query("INSERT INTO password_resets (account_id, code, expires_at, created_at) VALUES (?, ?, ?, ?)")
         .run(account.id, code, now() + 60 * 60 * 1000, now());
       const resendKey = process.env.RESEND_API_KEY;
+      if (!resendKey) console.error("[reset] RESEND_API_KEY missing");
       if (resendKey) {
         try {
-          await fetch("https://api.resend.com/emails", {
+          const resp = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
             body: JSON.stringify({
-              from: process.env.EMAIL_FROM ?? "Karès <onboarding@resend.dev>",
+              from: process.env.EMAIL_FROM ?? "Kares <onboarding@resend.dev>",
               to: [email],
               subject: "Kòd reset Karès ou / Your Karès reset code",
               text: `Kòd reset ou se: ${code}\nLi fini nan 1 èdtan.\n\nYour reset code is: ${code}\nIt expires in 1 hour.\n\nKarès — Vin'n pran moun paw la`,
             }),
           });
-        } catch { /* code still shows in the Moderation panel */ }
+          console.error("[reset] Resend", resp.status, (await resp.text()).slice(0, 300));
+        } catch (e) { console.error("[reset] Resend fetch failed", e); }
       }
     }
     return { ok: true as const };
