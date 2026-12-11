@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Profile } from "./api";
 import karesLogo from "./assets/kares-logo.webp";
@@ -76,7 +76,7 @@ async function preparePhoto(file: File): Promise<{ dataBase64: string; mimeType:
 }
 
 function Avatar({ profile, size = "lg" }: { profile: Profile; size?: "sm" | "md" | "lg" }) {
-  const dims = size === "lg" ? "h-80 text-7xl" : size === "md" ? "h-20 w-20 text-2xl rounded-2xl" : "h-12 w-12 text-base rounded-full";
+  const dims = size === "lg" ? "h-[26rem] text-7xl sm:h-[30rem]" : size === "md" ? "h-20 w-20 text-2xl rounded-2xl" : "h-12 w-12 text-base rounded-full";
   if (profile.photoUrl) {
     return (
       <div className={`relative overflow-hidden ${size === "lg" ? "w-full" : "shrink-0"} ${dims}`} aria-hidden="true">
@@ -109,7 +109,7 @@ function PhotoGallery({ profile }: { profile: Profile }) {
   const current = photos[safeIdx] ?? photos[0] ?? "";
   return (
     <div className="relative w-full overflow-hidden">
-      <img src={current} alt={`Foto ${profile.name} — photo ${safeIdx + 1} of ${total}`} className="h-80 w-full object-cover" />
+      <img src={current} alt={`Foto ${profile.name} — photo ${safeIdx + 1} of ${total}`} draggable={false} className="h-[26rem] w-full object-cover object-[center_25%] sm:h-[30rem]" />
       {total > 1 && (
         <div className="absolute inset-x-3 top-3 flex gap-1" aria-hidden="true">
           {photos.map((_, i) => (
@@ -124,7 +124,6 @@ function PhotoGallery({ profile }: { profile: Profile }) {
         <button type="button" aria-label={`Foto apre a — next photo of ${profile.name}`} onClick={() => setIdx(safeIdx + 1)} className="absolute inset-y-0 right-0 w-1/3 cursor-e-resize" />
       )}
       <span className="absolute bottom-3 left-3 rounded-full bg-black/45 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">{safeIdx + 1}/{total} foto</span>
-      <span className="absolute bottom-3 right-3 rounded-full bg-black/45 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">{profile.area}</span>
     </div>
   );
 }
@@ -336,30 +335,161 @@ function LegalModal({ doc, onSwitch, onClose }: { doc: "privacy" | "terms"; onSw
   );
 }
 
-// One profile as a Facebook-feed-style post: author row, photo gallery,
-// bio and chips as the post body, and a Like / Pass / Super action bar.
-function FeedCard({ profile, myLanguages, onSwipe, swiping, token }: {
+// One profile as a Facebook-Dating-style swipe card: one big photo first,
+// name and age below it, and round X / heart buttons overlapping the bottom
+// of the photo. Drag the photo left to pass or right to like; a small
+// movement still counts as a tap, so the photo gallery tap zones keep working.
+type SwipeAction = "like" | "pass" | "super";
+
+function SwipeCard({ profile, myLanguages, onSwipe, swiping, token }: {
   profile: Profile;
   myLanguages: string[];
-  onSwipe: (profileId: number, action: "like" | "pass" | "super") => void;
+  onSwipe: (profileId: number, action: SwipeAction) => Promise<void>;
   swiping: boolean;
   token: string;
 }) {
+  const [drag, setDrag] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const [leaving, setLeaving] = useState<SwipeAction | null>(null);
+  const startRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const suppressClickUntil = useRef(0);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
+
+  const busy = swiping || leaving !== null;
+
+  // Fly the card out first, then tell the server. If the swipe fails, the
+  // card comes back instead of staying lost off-screen.
+  const commit = (action: SwipeAction) => {
+    if (busy) return;
+    setDragging(false);
+    setLeaving(action);
+    setDrag(
+      action === "super"
+        ? { x: 0, y: -(window.innerHeight + 80) }
+        : { x: (action === "like" ? 1 : -1) * (window.innerWidth + 80), y: drag.y - 40 },
+    );
+    timerRef.current = window.setTimeout(() => {
+      onSwipe(profile.id, action).catch(() => {
+        setLeaving(null);
+        setDrag({ x: 0, y: 0 });
+      });
+    }, 280);
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (busy || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("[data-no-drag]")) return;
+    startRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const start = startRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (!start.moved) {
+      // Under 8px this is still a tap — don't capture the pointer, so the
+      // photo gallery's previous / next tap zones receive the click.
+      if (Math.hypot(dx, dy) < 8) return;
+      start.moved = true;
+      setDragging(true);
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* drag still works without capture */ }
+    }
+    setDrag({ x: dx, y: dy * 0.35 });
+  };
+
+  const endDrag = (e: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const start = startRef.current;
+    if (!start || start.id !== e.pointerId) return;
+    startRef.current = null;
+    setDragging(false);
+    if (!start.moved) return;
+    suppressClickUntil.current = Date.now() + 350;
+    const dx = e.clientX - start.x;
+    if (!cancelled && dx >= 90) commit("like");
+    else if (!cancelled && dx <= -90) commit("pass");
+    else setDrag({ x: 0, y: 0 });
+  };
+
+  const movedCard = drag.x !== 0 || drag.y !== 0;
+  const likeHint = Math.max(0, Math.min(1, drag.x / 90));
+  const passHint = Math.max(0, Math.min(1, -drag.x / 90));
+
   return (
-    <article className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_10px_28px_-16px_rgba(11,29,74,0.35)]">
-      <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-        <Avatar profile={profile} size="sm" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate font-display text-lg font-bold leading-tight text-[var(--text)]">{profile.name}, {profile.age}</h2>
-          <p className="truncate text-xs text-[var(--dim)]">📍 {place(profile)} · 💼 {profile.occupation}</p>
+    <article
+      className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_14px_36px_-16px_rgba(11,29,74,0.4)]"
+      style={{
+        // No transform at rest: a transformed card would trap the safety
+        // menu's fixed-position dialog inside the card.
+        transform: movedCard ? `translate(${drag.x}px, ${drag.y}px) rotate(${Math.max(-12, Math.min(12, drag.x * 0.04))}deg)` : undefined,
+        transition: dragging ? "none" : "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)",
+        willChange: dragging || leaving ? "transform" : undefined,
+      }}
+    >
+      <div
+        className="relative cursor-grab select-none active:cursor-grabbing"
+        style={{ touchAction: "pan-y" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={(e) => endDrag(e, false)}
+        onPointerCancel={(e) => endDrag(e, true)}
+        onClickCapture={(e) => {
+          if (Date.now() < suppressClickUntil.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+      >
+        <PhotoGallery profile={profile} />
+        {likeHint > 0 && (
+          <span aria-hidden="true" className="absolute left-4 top-12 z-10 -rotate-12 rounded-xl border-[3px] border-[var(--accent)] bg-white/85 px-3 py-1 text-lg font-extrabold uppercase tracking-wide text-[var(--accent)]" style={{ opacity: likeHint }}>♥ M renmen</span>
+        )}
+        {passHint > 0 && (
+          <span aria-hidden="true" className="absolute right-4 top-12 z-10 rotate-12 rounded-xl border-[3px] border-[var(--navy)] bg-white/85 px-3 py-1 text-lg font-extrabold uppercase tracking-wide text-[var(--navy)]" style={{ opacity: passHint }}>✕ Pase</span>
+        )}
+        <div data-no-drag className="absolute right-3 top-6 z-20">
+          <MemberSafetyMenu token={token} profile={profile} />
         </div>
-        <span className="shrink-0 rounded-full bg-[var(--surface-alt)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dim)]">{profile.gender === "Woman" ? "Fanm" : profile.gender === "Man" ? "Gason" : profile.gender}</span>
-        <MemberSafetyMenu token={token} profile={profile} />
+        <div data-no-drag className="absolute -bottom-8 right-4 z-20 flex items-end gap-2.5">
+          <button
+            type="button"
+            aria-label={`Pase ${profile.name} — pass`}
+            title="Pase / Pass"
+            disabled={busy}
+            onClick={() => commit("pass")}
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-[26px] font-semibold leading-none text-[var(--accent)] shadow-[0_8px_22px_rgba(11,29,74,0.35)] transition active:scale-90 disabled:opacity-50"
+          >✕</button>
+          <button
+            type="button"
+            aria-label={`M renmen ${profile.name} — like`}
+            title="M renmen / Like"
+            disabled={busy}
+            onClick={() => commit("like")}
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--accent)] text-[28px] leading-none text-white shadow-[0_8px_22px_rgba(210,16,52,0.45)] transition active:scale-90 disabled:opacity-50"
+          >♥</button>
+        </div>
       </div>
-      <PhotoGallery profile={profile} />
-      <div className="px-4 pt-3">
-        <p className="font-display text-[15px] italic text-[var(--accent)]">“{profile.tagline}”</p>
-        <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--text)]">{profile.bio}</p>
+      <div className="px-4 pb-5 pt-3">
+        <h2 className="truncate pr-40 font-display text-[26px] font-bold leading-tight text-[var(--text)]">{profile.name}, {profile.age}</h2>
+        <p className="mt-0.5 truncate pr-40 text-[15px] font-medium text-[var(--text)]">📍 {place(profile)}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dim)]">{profile.gender === "Woman" ? "Fanm" : profile.gender === "Man" ? "Gason" : profile.gender}</span>
+          {profile.occupation && <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dim)]">💼 {profile.occupation}</span>}
+          <button
+            type="button"
+            aria-label={`Sipè like ${profile.name} — super like`}
+            title="Sipè like / Super like"
+            disabled={busy}
+            onClick={() => commit("super")}
+            className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-white text-lg leading-none text-[#B97E06] shadow-[0_4px_12px_rgba(11,29,74,0.18)] transition active:scale-90 disabled:opacity-50"
+          >★</button>
+        </div>
+        {profile.tagline && <p className="mt-3 font-display text-[15px] italic text-[var(--accent)]">“{profile.tagline}”</p>}
+        {profile.bio && <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--text)]">{profile.bio}</p>}
         <div className="mt-3">
           <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">Lang / Languages{myLanguages.length > 0 ? " — ✓ = nou pale menm lang" : ""}</p>
           <Chips items={profile.languages} goldItems={myLanguages} />
@@ -368,30 +498,6 @@ function FeedCard({ profile, myLanguages, onSwipe, swiping, token }: {
           <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">Enterè / Interests</p>
           <Chips items={profile.interests} />
         </div>
-      </div>
-      <div className="mx-4 mt-4 border-t border-[var(--border)]" aria-hidden="true" />
-      <div className="flex items-stretch px-2 py-1.5">
-        <button
-          type="button"
-          aria-label={`Pass on ${profile.name}`}
-          disabled={swiping}
-          onClick={() => onSwipe(profile.id, "pass")}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold text-[var(--dim)] transition active:bg-[var(--surface-alt)] disabled:opacity-50"
-        >✕ Pase</button>
-        <button
-          type="button"
-          aria-label={`Super like ${profile.name}`}
-          disabled={swiping}
-          onClick={() => onSwipe(profile.id, "super")}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold text-[#B97E06] transition active:bg-[var(--surface-alt)] disabled:opacity-50 dark:text-[#E8A317]"
-        >★ Sipè like</button>
-        <button
-          type="button"
-          aria-label={`Like ${profile.name}`}
-          disabled={swiping}
-          onClick={() => onSwipe(profile.id, "like")}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold text-[var(--accent)] transition active:bg-[var(--surface-alt)] disabled:opacity-50"
-        >♥ M renmen</button>
       </div>
     </article>
   );
@@ -422,6 +528,7 @@ function DiscoverTab({ token, onMatch }: { token: string; onMatch: (name: string
   });
 
   const profiles = discover.data?.profiles ?? [];
+  const current = profiles[0];
 
   return (
     <div>
@@ -474,18 +581,19 @@ function DiscoverTab({ token, onMatch }: { token: string; onMatch: (name: string
         </div>
       )}
 
-      <div className="mt-4 space-y-5">
-        {profiles.length > 0 ? (
-          profiles.map((p) => (
-            <FeedCard
-              key={p.id}
-              profile={p}
+      <div className="mt-4">
+        {current ? (
+          <>
+            <SwipeCard
+              key={current.id}
+              profile={current}
               myLanguages={discover.data?.myLanguages ?? []}
               swiping={swipe.isPending}
               token={token}
-              onSwipe={(profileId, action) => swipe.mutate({ profileId, action })}
+              onSwipe={async (profileId, action) => { await swipe.mutateAsync({ profileId, action }); }}
             />
-          ))
+            <p className="mt-3 text-center text-xs text-[var(--dim)]">Glise foto a agoch pou pase ✕ · adwat pou renmen ♥ — swipe left to pass, right to like</p>
+          </>
         ) : discover.isPending ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center text-[var(--dim)]">Ap chaje pwofil yo…</div>
         ) : discover.data?.needsLanguages ? (
