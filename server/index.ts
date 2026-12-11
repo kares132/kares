@@ -131,7 +131,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS password_resets (
 );`);
 // One-time owner bootstrap: lets the moderator reset their own password
 // before email delivery exists. Remove after use.
-const OWNER_RESET_HASH = "342fb905ddc4e63213e58e0475ab3fe25b258213e68182edf9ce67c26f563064";
+const OWNER_RESET_HASH = "f077fc1658a39d77c57c8d69eacc8d60b9a0b0b661e4072242424d016b818305";
 
 // ---------------------------------------------------------------------------
 // Seed data: the same 12 founding sample profiles as the Muse version.
