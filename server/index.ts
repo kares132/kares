@@ -468,14 +468,13 @@ const Actions: Record<string, Handler> = {
   async requestPasswordReset(args) {
     const email = reqString(args, "email", 120, { email: true }).toLowerCase();
     const account = db.query("SELECT * FROM accounts WHERE email = ?").get(email) as AccountRow | null;
-    let debug = account ? "account-found" : "no-account";
     if (account) {
       const code = String(Math.floor(100000 + Math.random() * 900000));
       db.query("DELETE FROM password_resets WHERE account_id = ?").run(account.id);
       db.query("INSERT INTO password_resets (account_id, code, expires_at, created_at) VALUES (?, ?, ?, ?)")
         .run(account.id, code, now() + 60 * 60 * 1000, now());
       const resendKey = process.env.RESEND_API_KEY;
-      if (!resendKey) { debug = "key-missing"; console.error("[reset] RESEND_API_KEY missing"); }
+      if (!resendKey) console.error("[reset] RESEND_API_KEY missing");
       if (resendKey) {
         try {
           const resp = await fetch("https://api.resend.com/emails", {
@@ -488,11 +487,11 @@ const Actions: Record<string, Handler> = {
               text: `Kòd reset ou se: ${code}\nLi fini nan 1 èdtan.\n\nYour reset code is: ${code}\nIt expires in 1 hour.\n\nKarès — Vin'n pran moun paw la`,
             }),
           });
-          debug = `resend-${resp.status}: ${(await resp.text()).slice(0, 200)}`; console.error("[reset]", debug);
-        } catch (e) { debug = `fetch-failed: ${String(e).slice(0,200)}`; console.error("[reset] Resend fetch failed", e); }
+          console.error("[reset] Resend", resp.status, (await resp.text()).slice(0, 300));
+        } catch (e) { console.error("[reset] Resend fetch failed", e); }
       }
     }
-    return { ok: true as const, debug };
+    return { ok: true as const };
   },
 
   async resetPassword(args) {
