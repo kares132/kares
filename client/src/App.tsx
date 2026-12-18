@@ -870,10 +870,10 @@ function OwnPhotoSlider({ photos, busy, onSetPrimary }: {
             type="button"
             disabled={busy}
             onClick={() => onSetPrimary(current.id)}
-            aria-label={`Mete foto ${index + 1} an prensipal — make photo ${index + 1} your main profile photo`}
+            aria-label={`Mete foto ${index + 1} sa kòm prensipal — make photo ${index + 1} your main profile photo`}
             className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--navy)] px-4 py-2 text-sm font-bold text-white shadow-lg disabled:opacity-50 dark:bg-[var(--accent)]"
           >
-            ★ Mete prensipal / Set as main
+            ★ Mete sa kòm prensipal / Set this as main
           </button>
         )}
       </div>
@@ -891,7 +891,7 @@ function OwnPhotoSlider({ photos, busy, onSetPrimary }: {
           ))}
         </div>
       )}
-      <p className="mt-1.5 text-center text-xs text-[var(--dim)]">Glise foto a pou w wè lòt yo — swipe the photo to slide through them. Peze ★ Mete prensipal pou w chanje foto prensipal la.</p>
+      <p className="mt-1.5 text-center text-xs text-[var(--dim)]">Glise foto a pou w wè lòt yo — swipe the photo to slide through them. Peze ★ Mete sa kòm prensipal pou w chanje foto prensipal la.</p>
     </div>
   );
 }
@@ -1100,9 +1100,9 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
             <div key={ph.id} className="group relative aspect-square overflow-hidden rounded-xl">
               <img src={ph.url} alt={`Foto ${i + 1} sou pwofil ou — your profile photo ${i + 1}`} className="absolute inset-0 h-full w-full object-cover" />
               {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-[var(--navy)]/85 px-2 py-0.5 text-[10px] font-bold text-white">PRENSIPAL</span>}
-              <span className="absolute bottom-1.5 right-1.5 flex gap-1">
+              <span className="absolute bottom-1.5 left-1.5 right-1.5 flex items-end gap-1">
                 {i !== 0 && (
-                  <button type="button" aria-label={`Mete foto ${i + 1} an prensipal — make photo ${i + 1} the main photo`} disabled={photoBusy} onClick={() => setPrimary.mutate(ph.id)} className="flex h-8 items-center justify-center rounded-full bg-black/55 px-2.5 text-xs font-semibold text-white backdrop-blur-sm disabled:opacity-50">★ Prensipal</button>
+                  <button type="button" aria-label={`Mete foto ${i + 1} sa kòm prensipal — make photo ${i + 1} the main photo`} disabled={photoBusy} onClick={() => setPrimary.mutate(ph.id)} className="flex min-h-8 flex-1 items-center justify-center rounded-full bg-black/55 px-1.5 py-1 text-center text-[10px] font-semibold leading-tight text-white backdrop-blur-sm disabled:opacity-50">★ Mete sa kòm prensipal</button>
                 )}
                 <button type="button" aria-label={`Retire foto ${i + 1} — remove photo ${i + 1}`} disabled={photoBusy} onClick={() => removePhoto.mutate(ph.id)} className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-sm text-white backdrop-blur-sm disabled:opacity-50">✕</button>
               </span>
@@ -1121,7 +1121,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
             </button>
           )}
         </div>
-        <p className="mt-2 text-xs text-[var(--dim)]">Foto w yo parèt sou pwofil ou nan Dekouvri — your photos show on your profile in Discover. Peze <strong>★ Prensipal</strong> sou nenpòt foto pou w chanje foto prensipal la — tap ★ Prensipal on any photo to make it your main photo.</p>
+        <p className="mt-2 text-xs text-[var(--dim)]">Foto w yo parèt sou pwofil ou nan Dekouvri — your photos show on your profile in Discover. Peze <strong>★ Mete sa kòm prensipal</strong> sou nenpòt foto pou w chanje foto prensipal la — tap ★ Mete sa kòm prensipal on any photo to make it your main photo.</p>
         {photoError && <p className="mt-1.5 text-sm font-medium text-[var(--accent)]">{photoError}</p>}
       </section>
 
