@@ -813,6 +813,89 @@ function ConversationView({ token, matchId, onBack }: { token: string; matchId: 
   );
 }
 
+// Own-profile photo slider: swipe (or arrows/dots) through your photos and
+// switch the main profile photo right from the slide you're viewing.
+function OwnPhotoSlider({ photos, busy, onSetPrimary }: {
+  photos: { id: number; url: string }[];
+  busy: boolean;
+  onSetPrimary: (photoId: number) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const startX = useRef<number | null>(null);
+  const total = photos.length;
+  useEffect(() => { if (index > total - 1) setIndex(Math.max(0, total - 1)); }, [total, index]);
+  if (total === 0) return null;
+  const current = photos[Math.min(index, total - 1)] ?? photos[0]!;
+  const go = (dir: number) => setIndex((i) => (i + dir + total) % total);
+  const isMain = current.id === photos[0]?.id;
+  return (
+    <div className="mt-3">
+      <div
+        className="relative w-full touch-pan-y select-none overflow-hidden rounded-2xl bg-[var(--surface-alt)]"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Foto pwofil ou — your profile photos, swipe to slide"
+        onPointerDown={(e) => { startX.current = e.clientX; }}
+        onPointerUp={(e) => {
+          if (startX.current === null) return;
+          const dx = e.clientX - startX.current;
+          startX.current = null;
+          if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+        }}
+        onPointerCancel={() => { startX.current = null; }}
+      >
+        <img
+          src={current.url}
+          alt={`Foto ${index + 1} sou ${total} — your photo ${index + 1} of ${total}`}
+          draggable={false}
+          className="h-[24rem] w-full object-contain sm:h-[28rem]"
+        />
+        {total > 1 && (
+          <div className="absolute inset-x-3 top-3 flex gap-1" aria-hidden="true">
+            {photos.map((ph, i) => (
+              <span key={ph.id} className={`h-1 flex-1 rounded-full ${i === index ? "bg-white shadow" : "bg-white/40"}`} />
+            ))}
+          </div>
+        )}
+        <span className="absolute left-3 top-6 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">{index + 1}/{total}</span>
+        {isMain && <span className="absolute right-3 top-6 rounded-full bg-[var(--navy)]/85 px-2.5 py-1 text-[11px] font-bold text-white">PRENSIPAL</span>}
+        {total > 1 && (
+          <>
+            <button type="button" aria-label="Foto anvan — previous photo" onClick={() => go(-1)} className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-2xl leading-none text-white backdrop-blur-sm active:scale-90">‹</button>
+            <button type="button" aria-label="Foto apre — next photo" onClick={() => go(1)} className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-2xl leading-none text-white backdrop-blur-sm active:scale-90">›</button>
+          </>
+        )}
+        {!isMain && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onSetPrimary(current.id)}
+            aria-label={`Mete foto ${index + 1} an prensipal — make photo ${index + 1} your main profile photo`}
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[var(--navy)] px-4 py-2 text-sm font-bold text-white shadow-lg disabled:opacity-50 dark:bg-[var(--accent)]"
+          >
+            ★ Mete prensipal / Set as main
+          </button>
+        )}
+      </div>
+      {total > 1 && (
+        <div className="mt-2 flex items-center justify-center gap-1.5">
+          {photos.map((ph, i) => (
+            <button
+              key={ph.id}
+              type="button"
+              aria-label={`Ale nan foto ${i + 1} — go to photo ${i + 1}`}
+              aria-current={i === index}
+              onClick={() => setIndex(i)}
+              className={`h-2.5 rounded-full transition-all ${i === index ? "w-6 bg-[var(--accent)]" : "w-2.5 bg-[var(--border)]"}`}
+            />
+          ))}
+        </div>
+      )}
+      <p className="mt-1.5 text-center text-xs text-[var(--dim)]">Glise foto a pou w wè lòt yo — swipe the photo to slide through them. Peze ★ Mete prensipal pou w chanje foto prensipal la.</p>
+    </div>
+  );
+}
+
 function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
   token: string;
   isModerator: boolean;
@@ -1011,6 +1094,7 @@ function ProfileTab({ token, isModerator, onShowLegal, onSignedOut }: {
             uploadPhoto.mutate(picked.slice(0, room));
           }}
         />
+        <OwnPhotoSlider photos={myPhotos} busy={photoBusy} onSetPrimary={(id) => setPrimary.mutate(id)} />
         <div className="mt-3 grid grid-cols-3 gap-2">
           {myPhotos.map((ph, i) => (
             <div key={ph.id} className="group relative aspect-square overflow-hidden rounded-xl">
