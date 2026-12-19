@@ -606,19 +606,41 @@ function DiscoverTab({ token, onMatch }: { token: string; onMatch: (name: string
     queryKey: ["discover", token, city, gender, language, myLangOnly],
     queryFn: () => api.getDiscover({ token, city, gender, language, myLanguageOnly: myLangOnly, maxAge: 99 }),
   });
+  const [pinnedId, setPinnedId] = useState<number | null>(null);
+  const [undoError, setUndoError] = useState("");
   const swipe = useMutation({
     mutationFn: async (vars: { profileId: number; action: "like" | "pass" | "super" }) => await api.swipe({ token, ...vars }),
-    onSuccess: (res) => {
+    onSuccess: (res, vars) => {
       if (res.matched) onMatch(res.name);
+      setPinnedId((cur) => (cur === vars.profileId ? null : cur));
       queryClient.invalidateQueries({ queryKey: ["discover"] });
       queryClient.invalidateQueries({ queryKey: ["matches"] });
       queryClient.invalidateQueries({ queryKey: ["stats"] });
     },
     onError: () => {},
   });
+  // Dezyèm chans / Second Chance: bring the last passed profile back on top
+  // so it can be liked. Works for passes from earlier sessions too; tapping
+  // again walks back to the pass before that.
+  const undoPass = useMutation({
+    mutationFn: async () => await api.undoLastPass({ token }),
+    onSuccess: (res) => {
+      setUndoError("");
+      setPinnedId(res.profileId);
+      setCity(""); setGender(""); setLanguage(""); setMyLangOnly(false);
+      queryClient.invalidateQueries({ queryKey: ["discover"] });
+      queryClient.invalidateQueries({ queryKey: ["stats"] });
+    },
+    onError: (e) => setUndoError(e instanceof Error ? e.message : "Dezyèm chans la pa mache — try again."),
+  });
 
-  const profiles = discover.data?.profiles ?? [];
+  const rawProfiles = discover.data?.profiles ?? [];
+  const profiles = pinnedId === null ? rawProfiles : [
+    ...rawProfiles.filter((p) => p.id === pinnedId),
+    ...rawProfiles.filter((p) => p.id !== pinnedId),
+  ];
   const current = profiles[0];
+  const lastPassed = discover.data?.lastPassed ?? null;
 
   return (
     <div>
@@ -630,6 +652,20 @@ function DiscoverTab({ token, onMatch }: { token: string; onMatch: (name: string
           Filtre {showFilters ? "▲" : "▼"}
         </button>
       </div>
+
+      {lastPassed && (
+        <button
+          type="button"
+          disabled={undoPass.isPending}
+          onClick={() => undoPass.mutate()}
+          aria-label={`Dezyèm chans — Second Chance, bring back ${lastPassed.name}`}
+          title="Dezyèm chans / Second Chance"
+          className="mt-3 w-full rounded-full border-2 border-[#E8A317] bg-[#E8A317]/10 py-2.5 text-sm font-bold text-[var(--text)] transition active:scale-[0.99] disabled:opacity-50"
+        >
+          ↩ Dezyèm chans — Second Chance: {lastPassed.name}
+        </button>
+      )}
+      {undoError && <p className="mt-2 text-center text-sm text-[var(--accent)]">{undoError}</p>}
 
       {showFilters && (
         <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">

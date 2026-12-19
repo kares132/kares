@@ -93,6 +93,7 @@ export const api = {
     call<{
       profiles: Profile[]; totalRemaining: number; matchCount: number;
       myLanguages: string[]; needsLanguages: boolean;
+      lastPassed: { id: number; name: string } | null;
     }>("getDiscover", args),
 
   getLanguages: (args: Record<string, never> = {}) =>
@@ -103,6 +104,9 @@ export const api = {
 
   swipe: (args: { token?: string; profileId: number; action: "like" | "pass" | "super" }) =>
     call<{ matched: boolean; matchId: number | null; name: string }>("swipe", args),
+
+  undoLastPass: (args: { token?: string }) =>
+    call<{ ok: true; profileId: number; name: string; lastPassed: { id: number; name: string } | null }>("undoLastPass", args),
 
   getMatches: (args: { token?: string }) =>
     call<{

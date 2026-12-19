@@ -429,6 +429,28 @@ type Handler = (args: Args) => Promise<unknown> | unknown;
 // Actions — same names, behavior, and messages as the Muse version.
 // ---------------------------------------------------------------------------
 
+// Second Chance / Dezyèm chans: most recent passed profile that can come
+// back (not liked/super-liked since, not own profile, not blocked/hidden).
+// Repeated undo walks back through earlier passes one by one.
+function lastPassedProfile(aid: number) {
+  const hidden = hiddenAccountIds(aid);
+  const rows = db.query(
+    "SELECT profile_id, MAX(id) AS last_id FROM swipes WHERE account_id = ? AND action = 'pass' GROUP BY profile_id ORDER BY last_id DESC"
+  ).all(aid) as { profile_id: number; last_id: number }[];
+  for (const row of rows) {
+    const liked = db.query(
+      "SELECT id FROM swipes WHERE account_id = ? AND profile_id = ? AND action IN ('like','super') LIMIT 1"
+    ).get(aid, row.profile_id);
+    if (liked) continue;
+    const profile = db.query("SELECT * FROM profiles WHERE id = ?").get(row.profile_id) as ProfileRow | null;
+    if (!profile) continue;
+    if (aid > 0 && profile.account_id === aid) continue;
+    if (profile.account_id > 0 && hidden.has(profile.account_id)) continue;
+    return profile;
+  }
+  return null;
+}
+
 const Actions: Record<string, Handler> = {
   async signUp(args) {
     ensureSeed();
@@ -549,6 +571,8 @@ const Actions: Record<string, Handler> = {
     return { signedIn: true, name: account.name, email: account.email, isModerator: account.is_moderator === 1 };
   },
 
+
+
   getDiscover(args) {
     ensureSeed();
     const account = resolveAccount(optToken(args));
@@ -579,7 +603,8 @@ const Actions: Record<string, Handler> = {
       remaining = needsLanguages ? [] : remaining.filter((p) => splitList(p.languages).some((l) => myLangSet.has(l.toLowerCase())));
     }
     remaining = remaining.filter((p) => p.age <= maxAge);
-    return { profiles: remaining.map(toProfile), totalRemaining, matchCount: matchRows.length, myLanguages, needsLanguages };
+    const lastPassedRow = lastPassedProfile(aid);
+    return { profiles: remaining.map(toProfile), totalRemaining, matchCount: matchRows.length, myLanguages, needsLanguages, lastPassed: lastPassedRow ? { id: lastPassedRow.id, name: lastPassedRow.name } : null };
   },
 
   getLanguages() {
@@ -640,6 +665,17 @@ const Actions: Record<string, Handler> = {
       }
     }
     return { matched, matchId, name: profile.name };
+  },
+
+  undoLastPass(args) {
+    ensureSeed();
+    const account = resolveAccount(optToken(args));
+    const aid = account?.id ?? 0;
+    const profile = lastPassedProfile(aid);
+    if (!profile) throw new Error("Pa gen pwofil ou pase pou w reprann — no passed profile to bring back.");
+    db.query("DELETE FROM swipes WHERE account_id = ? AND profile_id = ? AND action = 'pass'").run(aid, profile.id);
+    const next = lastPassedProfile(aid);
+    return { ok: true as const, profileId: profile.id, name: profile.name, lastPassed: next ? { id: next.id, name: next.name } : null };
   },
 
   getMatches(args) {
